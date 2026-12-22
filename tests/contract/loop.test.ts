@@ -3,7 +3,8 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { createApp, type App } from '../../src/server/app.ts';
 import { loadConfig } from '../../src/server/config.ts';
-import type { Ball } from '../../src/shared/types.ts';
+import { fixtureInfo } from '../../src/shared/league.ts';
+import type { Ball, League } from '../../src/shared/types.ts';
 
 let app: App;
 let port: number;
@@ -27,4 +28,44 @@ it('keeps one rising sequence across games, sends a summary for each innings, an
   const { balls: kept } = (await res.json()) as { balls: Ball[] };
   expect(kept[0]!.cycle).toBe(app.match.state.cycle - 2);
   expect(kept.map((b) => b.seq)).toEqual(kept.map((_, i) => kept[0]!.seq + i));
+});
+
+const get = async (path: string) => { const res = await fetch(`http://127.0.0.1:${port}/api/matches/demo${path}`); return { status: res.status, body: (await res.json()) as any }; };
+
+it('keeps the result of every finished game and builds the points table from them', async () => {
+  const league = (await get('/games')).body as League;
+  expect(league.current).toEqual(fixtureInfo(league.current.cycle));
+  expect(league.next).toEqual(fixtureInfo(league.current.cycle + 1));
+  expect(league.results).toHaveLength(5);
+  expect(league.results.map((r) => r.cycle)).toEqual(league.results.map((_, i) => league.results[0]!.cycle - i));
+  for (const r of league.results) {
+    expect(r).toMatchObject({ season: fixtureInfo(r.cycle).season, matchNo: fixtureInfo(r.cycle).matchNo, venue: fixtureInfo(r.cycle).venue, teams: fixtureInfo(r.cycle).teams, quotaBalls: 6 });
+    expect(r.innings.map((i) => i.team)).toEqual(r.teams);
+    expect(r.result).toMatch(/won by|tied/);
+    expect(r.playerOfMatch?.name).toBeTruthy();
+  }
+  expect(league.table).toHaveLength(4);
+  const played = league.table.reduce((sum, row) => sum + row.played, 0);
+  // The game on now may end between reading the game number and reading the results.
+  expect([league.current.matchNo - 1, league.current.matchNo]).toContain(played / 2);
+  expect(league.table.reduce((sum, row) => sum + row.points, 0)).toBe(played);
+  expect(league.table.map((r) => r.points)).toEqual([...league.table.map((r) => r.points)].sort((a, b) => b - a));
+});
+
+it('opens the scorecard of a recent game, and says so when a game is too old', async () => {
+  const league = (await get('/games')).body as League;
+  const recent = league.results.find((r) => r.scorecard)!;
+  const { status, body } = await get(`/games/${recent.cycle}`);
+  expect(status).toBe(200);
+  expect(body.game).toEqual({ ...recent, scorecard: undefined });
+  expect(body.state).toMatchObject({ cycle: recent.cycle, teams: recent.teams, result: recent.result, winner: recent.winner });
+  expect(body.state.innings.map((i: any) => [i.battingTeam, i.runs, i.wickets, i.legalBalls])).toEqual(recent.innings.map((i) => [i.team, i.runs, i.wickets, i.legalBalls]));
+
+  // Only two old games keep their balls here, yet five results are listed.
+  const old = league.results.find((r) => !r.scorecard)!;
+  expect(old.cycle).toBeLessThan(recent.cycle);
+  expect(await get(`/games/${old.cycle}`)).toMatchObject({ status: 404, body: { code: 'no_game' } });
+  expect(await get('/games/999999')).toMatchObject({ status: 404, body: { code: 'no_game' } });
+  expect(await get('/games/abc')).toMatchObject({ status: 400, body: { code: 'invalid' } });
+  expect((await get(`/games/${app.match.state.cycle}`)).body.state.cycle).toBeGreaterThanOrEqual(league.current.cycle);
 });

@@ -36,6 +36,7 @@ export class MatchRuntime {
   private log: Entry[] = [];
   private listeners: ((ball: Ball, json: string, state: MatchState) => void)[] = [];
   private syncing: Promise<void> | null = null;
+  private finished = new Map<number, MatchState>();
 
   constructor(private db: Db, readonly matchId: string, readonly title: string, overs: number, private keepCycles: number, private logger: Log) {
     this.state = newMatch(matchId, 1, overs);
@@ -46,6 +47,28 @@ export class MatchRuntime {
   /** seq of the first ball of the game now being played. */
   get gameStartSeq() { return this.log.find((e) => e.cycle === this.state.cycle)?.seq ?? this.latestSeq + 1; }
   get lastBall() { return this.log.at(-1)?.ball ?? null; }
+
+  /**
+   * The scorecard of a game whose balls are still held: the one being played, or an earlier one.
+   * A finished game never changes, so it is rebuilt from its balls once and then kept.
+   */
+  gameState(cycle: number): MatchState | null {
+    if (cycle === this.state.cycle) return this.state;
+    const kept = this.finished.get(cycle);
+    if (kept) return kept;
+    const from = this.log.findIndex((e) => e.cycle === cycle);
+    if (from < 0) return null;
+    let state = newMatch(this.matchId, cycle, this.state.oversPerInnings);
+    for (let i = from; i < this.log.length && this.log[i]!.cycle === cycle; i++) state = applyBall(state, this.log[i]!.ball);
+    this.finished.set(cycle, state);
+    return state;
+  }
+  /** Finished games that are still held, oldest first, with the time of their last ball. */
+  finishedGames(): { state: MatchState; endedAt: number }[] {
+    const lastBall = new Map<number, number>();
+    for (const e of this.log) lastBall.set(e.cycle, e.ball.ts);
+    return [...lastBall].map(([cycle, endedAt]) => ({ state: this.gameState(cycle)!, endedAt })).filter((g) => g.state.result !== null);
+  }
 
   onBall(fn: (ball: Ball, json: string, state: MatchState) => void) { this.listeners.push(fn); }
 
@@ -89,7 +112,10 @@ export class MatchRuntime {
     const json = JSON.stringify(ball);
     this.log.push({ seq: ball.seq, cycle: ball.cycle, ball, json });
     const oldest = ball.cycle - this.keepCycles;
-    if (this.log[0]!.cycle < oldest) this.log = this.log.filter((e) => e.cycle >= oldest);
+    if (this.log[0]!.cycle < oldest) {
+      this.log = this.log.filter((e) => e.cycle >= oldest);
+      for (const cycle of this.finished.keys()) if (cycle < oldest) this.finished.delete(cycle);
+    }
     return json;
   }
 

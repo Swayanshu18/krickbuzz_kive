@@ -10,7 +10,7 @@ const scoreText = (t: TeamPerformance) => (t.innings ? `${t.innings.runs}/${t.in
 const both = (state: MatchState) => state.teams.map((code) => performanceOf(state, code));
 
 /** Both teams at a glance, above the ball-by-ball feed. */
-export function TeamsAtAGlance({ state, onOpen }: { state: MatchState; onOpen: () => void }) {
+export function TeamsAtAGlance({ state, onOpen, onLeague }: { state: MatchState; onOpen: () => void; onLeague: () => void }) {
   return (
     <section className="glance" aria-label="Both teams">
       <ul>
@@ -26,7 +26,7 @@ export function TeamsAtAGlance({ state, onOpen }: { state: MatchState; onOpen: (
           </li>
         ))}
       </ul>
-      <button type="button" className="link" onClick={onOpen}>Full scorecard</button>
+      <p className="glance-links"><button type="button" className="link" onClick={onOpen}>Full scorecard</button><button type="button" className="link" onClick={onLeague}>Results and table</button></p>
     </section>
   );
 }

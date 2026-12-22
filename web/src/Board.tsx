@@ -1,3 +1,4 @@
+import { fixtureInfo } from '../../src/shared/league.ts';
 import { currentInnings, scoreOf } from '../../src/shared/scoring.ts';
 import { team } from '../../src/shared/teams.ts';
 import type { MatchState } from '../../src/shared/types.ts';
@@ -15,23 +16,27 @@ function Plates({ value, label, size = 'm' }: { value: string; label: string; si
   );
 }
 
+const balls = (n: number) => `${n} ${n === 1 ? 'ball' : 'balls'}`;
+
 export function Board({ state, compact }: { state: MatchState; compact: boolean }) {
   const inn = currentInnings(state);
   const s = scoreOf(state);
   const batting = team(inn.battingTeam);
+  const fixture = fixtureInfo(state.cycle);
   const first = state.innings.length > 1 ? state.innings[0]! : null;
   const over = inn.overs.at(-1);
   const bowler = inn.bowlers.find((b) => b.name === over?.bowler);
   const situation = state.result
     ?? (inn.closed ? `Innings over. ${team(inn.bowlingTeam).name} need ${inn.runs + 1} to win.`
-      : s.runsNeeded !== null ? `Need ${s.runsNeeded} from ${s.ballsLeft} balls, at ${s.requiredRate!.toFixed(2)} an over`
-        : `First innings, ${s.ballsLeft} balls left`);
+      : s.runsNeeded !== null ? `Need ${s.runsNeeded} from ${balls(s.ballsLeft)}, at ${s.requiredRate!.toFixed(2)} an over`
+        : `First innings, ${balls(s.ballsLeft)} left`);
 
   return (
     <section className={`board${compact ? ' board-compact' : ''}`} aria-label="Scoreboard">
-      <p className="sr-only">{batting.name} {s.runs} for {s.wickets} in {s.overs} overs. Run rate {s.runRate.toFixed(2)}. {situation}.</p>
+      <p className="sr-only">Season {fixture.season}, match {fixture.matchNo} of {fixture.of}, in {fixture.venue}. {batting.name} {s.runs} for {s.wickets} in {s.overs} overs. Run rate {s.runRate.toFixed(2)}. {situation}.</p>
       <div className="board-main">
         <div className="board-team">
+          <p className="board-fixture" aria-hidden="true">Season {fixture.season} · Match {fixture.matchNo} of {fixture.of} · {fixture.venue}</p>
           <h1>{batting.name}</h1>
           <p>{first ? `${team(first.battingTeam).name} made ${first.runs}/${first.wickets}` : `v ${team(inn.bowlingTeam).name}`}</p>
         </div>

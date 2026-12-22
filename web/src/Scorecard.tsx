@@ -4,7 +4,7 @@ import { team } from '../../src/shared/teams.ts';
 import type { InningsState, MatchState } from '../../src/shared/types.ts';
 import { TeamPerformanceView } from './Teams.tsx';
 
-export function Scorecard({ state }: { state: MatchState }) {
+export function Scorecard({ state, onResults }: { state: MatchState; onResults?: () => void }) {
   const [picked, setPicked] = useState<number | null>(null);
   const inn = state.innings.find((i) => i.number === picked) ?? state.innings.at(-1)!;
   return (
@@ -16,7 +16,7 @@ export function Scorecard({ state }: { state: MatchState }) {
         </div>
       )}
       <Innings inn={inn} />
-      {state.previousResult && <p className="previous">Previous game: {state.previousResult}.</p>}
+      {state.previousResult && onResults && <p className="previous">Last match: {state.previousResult}. <button type="button" className="link" onClick={onResults}>Results and table</button></p>}
     </div>
   );
 }

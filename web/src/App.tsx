@@ -8,6 +8,8 @@ import { AuthDialog } from './AuthDialog.tsx';
 import { Board } from './Board.tsx';
 import { Chat } from './Chat.tsx';
 import { Feed } from './Feed.tsx';
+import { LastResult, LeagueView } from './League.tsx';
+import { useLeague } from './league.ts';
 import { live as match, useLive, type Live } from './live.ts';
 import { Predict, usePredictions } from './Predict.tsx';
 import { Scorecard } from './Scorecard.tsx';
@@ -38,6 +40,10 @@ export function App() {
   const [login, setLogin] = useState<null | (() => void)>(null);
   const [asked, setAsked] = useState<AskItem[]>([]);
   const { mine, add } = usePredictions(live);
+  const league = useLeague(live.state?.cycle, !!live.state?.result);
+  /** The Scorecard tab shows the game on now, or the league: results and the points table. */
+  const [cardView, setCardView] = useState<'now' | 'league'>('now');
+  const [openGame, setOpenGame] = useState<number | null>(null);
 
   useEffect(() => match.start(), []);
   const go = (t: Tab) => {
@@ -46,6 +52,7 @@ export function App() {
     history.replaceState(null, '', `#${t}`);
     if (!wide) scrollTo(0, 0);
   };
+  const openLeague = (cycle: number | null) => { setCardView('league'); setOpenGame(cycle); go('card'); };
   /** Run now if signed in; otherwise sign in first and then carry on with what the fan was doing. */
   const needLogin = useCallback((then: () => void) => { if (isSignedIn()) then(); else setLogin(() => then); }, []);
 
@@ -60,8 +67,16 @@ export function App() {
   const panel = (t: Tab) => {
     if (!state) return null;
     switch (t) {
-      case 'live': return <><TeamsAtAGlance state={state} onOpen={() => go('card')} /><Feed live={live} admin={session?.user.role === 'admin'} /></>;
-      case 'card': return <Scorecard key={state.cycle} state={state} />;
+      case 'live': return <><LastResult league={league} state={state} onOpen={openLeague} /><TeamsAtAGlance state={state} onOpen={() => { setCardView('now'); go('card'); }} onLeague={() => openLeague(null)} /><Feed live={live} admin={session?.user.role === 'admin'} /></>;
+      case 'card': return (
+        <div className="card-view">
+          <div className="chips" role="group" aria-label="Scorecard view">
+            <button type="button" aria-pressed={cardView === 'now'} onClick={() => setCardView('now')}>This match</button>
+            <button type="button" aria-pressed={cardView === 'league'} onClick={() => { setCardView('league'); setOpenGame(null); }}>Results and table</button>
+          </div>
+          {cardView === 'now' ? <Scorecard key={state.cycle} state={state} onResults={() => openLeague(null)} /> : <LeagueView league={league} open={openGame} setOpen={setOpenGame} />}
+        </div>
+      );
       case 'predict': return <Predict state={state} live={live} mine={mine} onPredicted={add} needLogin={needLogin} />;
       case 'chat': return <Chat live={live} needLogin={needLogin} />;
       case 'ask': return <Ask needLogin={needLogin} items={asked} setItems={setAsked} />;

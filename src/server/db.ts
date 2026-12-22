@@ -136,6 +136,13 @@ const SCHEMA = [
     data jsonb NOT NULL,
     PRIMARY KEY (match_id, cycle, innings)
   )`,
+  // One small row for each finished game. It outlives the game's balls, so the points table survives.
+  `CREATE TABLE IF NOT EXISTS match_results (
+    match_id text NOT NULL REFERENCES matches(id),
+    cycle int NOT NULL,
+    data jsonb NOT NULL,
+    PRIMARY KEY (match_id, cycle)
+  )`,
   `CREATE TABLE IF NOT EXISTS commentary_bank (
     kind text NOT NULL,
     line text NOT NULL,

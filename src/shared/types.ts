@@ -168,6 +168,51 @@ export interface InningsSummary {
   highlights: string[];
   source: 'ai' | 'rules';
 }
+/** Where a game sits in the league. */
+export interface FixtureInfo {
+  cycle: number;
+  season: number;
+  /** 1 to `of` within the season. */
+  matchNo: number;
+  of: number;
+  /** The side batting first, then the side chasing. */
+  teams: [string, string];
+  venue: string;
+}
+/** A finished game, kept after its balls are dropped. */
+export interface GameResult {
+  cycle: number;
+  season: number;
+  matchNo: number;
+  venue: string;
+  teams: [string, string];
+  /** Legal balls each side could face; a side bowled out is charged all of them for net run rate. */
+  quotaBalls: number;
+  innings: { team: string; runs: number; wickets: number; legalBalls: number }[];
+  result: string;
+  /** null when the match was tied. */
+  winner: string | null;
+  playerOfMatch: { name: string; team: string; line: string } | null;
+  endedAt: number;
+}
+export interface TableRow {
+  code: string;
+  played: number;
+  won: number;
+  lost: number;
+  tied: number;
+  points: number;
+  nrr: number;
+}
+/** GET /api/matches/:id/games */
+export interface League {
+  current: FixtureInfo;
+  next: FixtureInfo;
+  /** Newest first. `scorecard` says whether the full scorecard can still be opened. */
+  results: (GameResult & { scorecard: boolean })[];
+  table: TableRow[];
+  lastSeason: { season: number; winner: string } | null;
+}
 export type Role = 'fan' | 'admin';
 export interface User {
   id: string;

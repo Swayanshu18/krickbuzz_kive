@@ -32,6 +32,7 @@ To use a real database, AI or an admin account, copy `.env.example` to `.env` an
 | G1 Two instances | `src/server/bus.ts` (Redis), `docker-compose.yml` |
 | G2 Innings summary | `src/server/ai/summary.ts` |
 | Bonus | Wicket alerts by Web Push, offline scorecard (PWA), voice questions |
+| Extra: a league | `src/shared/league.ts`. The demo is a 12-match season between four teams: recent results with player of the match, the scorecards of the last few matches, and a points table |
 
 How it works, and why, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -48,6 +49,8 @@ Send `Authorization: Bearer <token>` where a login is needed. Errors look like `
 | `GET /api/matches` | | `{ matches: [...] }` |
 | `GET /api/matches/:id` | | Full scorecard state |
 | `GET /api/matches/:id/balls?since=<seq>` | | `{ balls: [...] }`, every stored ball after `seq` |
+| `GET /api/matches/:id/games` | | The league: `{ current, next, results, table, lastSeason }`. `results` are the last 5 finished games, newest first |
+| `GET /api/matches/:id/games/:game` | | `{ game, state }`, the full scorecard of a finished game. 404 once its balls are dropped |
 | `GET /api/matches/:id/leaderboard` | | `{ leaderboard: [...] }` |
 | `POST /api/matches/:id/predictions` | Fan | `{ innings, over, bucket }`. 409 if the over has started or you already predicted it |
 | `GET /api/matches/:id/predictions/me` | Fan | Your predictions and points |

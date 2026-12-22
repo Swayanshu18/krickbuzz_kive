@@ -40,6 +40,15 @@ const expectInOrder = (balls: Ball[], from: number) => expect(balls.map((b) => b
 describe('health and matches', () => {
   it('reports health exactly as the contract says', async () => expect((await call('GET', '/api/health')).body).toEqual({ status: 'ok' }));
   it('lists the demo match', async () => expect((await call('GET', '/api/matches')).body.matches[0]).toMatchObject({ id: 'demo', status: 'live' }));
+  it('says where the game sits in the league, before any game has finished', async () => {
+    expect((await call('GET', '/api/matches')).body.matches[0]).toMatchObject({ game: 1, season: 1, matchNo: 1, venue: 'Mumbai' });
+    const { status, body } = await call('GET', '/api/matches/demo/games');
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ current: { cycle: 1, season: 1, matchNo: 1, of: 12, teams: ['MON', 'JAC'] }, next: { cycle: 2, teams: ['KOC', 'RAN'] }, results: [], lastSeason: null });
+    expect(body.table).toHaveLength(4);
+    expect(body.table.every((r: any) => r.played === 0 && r.points === 0 && r.nrr === 0)).toBe(true);
+    expect((await call('GET', '/api/matches/nope/games')).status).toBe(404);
+  });
   it('returns 404 JSON for unknown matches and routes', async () => {
     for (const path of ['/api/matches/nope/balls', '/api/nope']) expect(await call('GET', path)).toMatchObject({ status: 404, body: { error: expect.any(String) } });
   });

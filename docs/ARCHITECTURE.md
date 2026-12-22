@@ -65,6 +65,16 @@ The browser also checks: it ignores a `seq` it has, reloads on a gap, and treats
 
 Past that, serve the score as a small JSON file from a CDN with a 1-second lifetime, and keep WebSockets for chat and predictions.
 
+## Why does the demo look like a league?
+
+The contract wants a match that is always live, so one game follows another without a break. Shown bare, that looks like the same game on repeat. So the games are given a shape: four teams, 12 matches in a season, every pair meeting once at each ground.
+
+- **Nothing about the feed changes.** The fixture, season and match number are worked out from the game number alone (`src/shared/league.ts`), so the browser and the server agree without a message being sent. The next ball still comes on time; there is no pause between matches.
+- **A result is one small row.** When the last ball of a game is bowled, its scores, winner and player of the match are stored in `match_results`. That row stays after the game's balls are deleted, so the points table covers the whole season while the database stays small.
+- **Old scorecards cost nothing extra.** The balls of the last few games are already held in memory for replay. The scorecard of a finished game is rebuilt from them with the same scoring code, once, and then kept.
+- **The player of the match is arithmetic, not AI:** runs, wickets, scoring rate and economy, with a little extra for the winning side. The same balls always give the same player.
+- **Fans ask only when a game ends.** The browser fetches the league when the game number changes. Fifty fans asking in the same second share one database query.
+
 ## Decisions worth knowing
 
 | Decision | Why |
@@ -72,6 +82,7 @@ Past that, serve the score as a small JSON file from a CDN with a 1-second lifet
 | `ws`, not Socket.IO | The contract is plain JSON messages; Socket.IO adds its own framing |
 | `seq` never resets when the match loops | A reset would break replay for anyone who was away |
 | 6 finished games are kept, older balls are deleted | About 35,000 balls a day would fill a free database. Change it with `KEEP_CYCLES` |
+| Results are kept for this season and the last one | One row a game is enough for the points table and for naming the last winner |
 | At most 2 password hashes at once | A burst of sign-ups must not take the CPU from the live feed |
 | Moderation rules first, then the model; if the model is down, rules alone decide | Plain abuse is always blocked, and chat does not stop when an AI provider does |
 | `localStorage` token with a strict content security policy | No cookies means no CSRF, and only our own scripts can run |

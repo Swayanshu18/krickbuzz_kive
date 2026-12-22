@@ -61,6 +61,7 @@ h1, h2 { font-size: 1rem; font-weight: 700; line-height: 1.25; text-wrap: balanc
 .board-loading { height: 260px; }
 .board-team h1 { font-size: 1.375rem; font-weight: 700; font-stretch: 88%; }
 .board-team p { color: var(--board-muted); font-size: .9375rem; }
+.board-fixture { font-size: .8125rem; font-weight: 600; margin-bottom: .15rem; }
 .board-score { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem clamp(.5rem, 2.8vw, 1.25rem); margin-top: .75rem; }
 .board-total { display: flex; align-items: flex-start; gap: .3rem; }
 .board-slash { font-size: clamp(2.1rem, 11vw, 4rem); line-height: 1.36; font-weight: 600; font-stretch: 75%; color: var(--board-muted); }
@@ -149,6 +150,23 @@ tbody th, tfoot th { font-weight: 500; } th small { display: block; color: var(-
 .glance-best { display: flex; flex-wrap: wrap; gap: .1rem 1.25rem; color: var(--muted); font-size: .9375rem; margin-top: .15rem; padding-left: 1.3rem; } .glance-best b { color: var(--ink); font-variant-numeric: tabular-nums; }
 @media (min-width: 620px) { .glance ul { grid-template-columns: 1fr 1fr; gap: 1.5rem; } .glance li + li { border-top: 0; padding-top: 0; } }
 .team-key { display: inline-block; flex: none; width: 14px; height: 4px; border-radius: 2px; margin-right: .4rem; vertical-align: .22em; } .glance-score .team-key { align-self: center; margin-right: 0; }
+.glance-links { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+
+/* League: results and the points table */
+.league { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-content: start; } .league > section { display: grid; gap: .6rem; }
+.fixture-now p { color: var(--muted); } .fixture-now b { color: var(--ink); font-weight: 600; } .fixture-now h2, .past-head h2 { font-size: 1.1875rem; }
+.results { display: grid; gap: .75rem; }
+.result { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .85rem 1rem .25rem; display: grid; gap: .3rem; }
+.result:not(:has(.link)) { padding-bottom: .85rem; }
+.result > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; margin-bottom: .2rem; } .result > header p { color: var(--muted); font-size: .875rem; } .result h2, .result h3 { font-size: 1rem; }
+.result li { font-weight: 400; } .result li.is-winner > span, .result li.is-winner b { font-weight: 700; }
+.result-line { font-weight: 700; margin-top: .25rem; } .result-star { color: var(--muted); font-size: .9375rem; } .result-star b, .past-head p b { color: var(--ink); font-weight: 600; }
+.result .link { justify-self: start; padding: 0; }
+.last-result { margin-bottom: 1rem; } .last-result .result { border-left: 4px solid var(--gold); }
+.standings tbody th { font-weight: 600; } .standings td, .standings thead th { padding-left: .45rem; padding-right: .45rem; }
+.past-head { display: grid; gap: .2rem; } .past-head p { color: var(--muted); } .past-head .result-line { color: var(--ink); margin: 0; } .past-head h2:focus { outline: 0; }
+.back { justify-self: start; padding: 0; margin-bottom: -.5rem; } .back::before { content: '←'; margin-right: .4rem; display: inline-block; text-decoration: none; }
+.previous .link { min-height: 0; font-weight: 600; color: var(--ink); }
 .team-key-1 { background: var(--team-1); } .team-key-2 { background: var(--team-2); }
 .performance { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; } .glance .link { padding: 0; } .versus { table-layout: fixed; } .versus thead th { color: var(--ink); text-align: right; padding-left: .3rem; line-height: 1.25; } .versus tbody th { color: var(--muted); } .versus thead td { border: 0; }
 .worm { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: .85rem 1rem; } .worm figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1rem; margin-bottom: .5rem; }
