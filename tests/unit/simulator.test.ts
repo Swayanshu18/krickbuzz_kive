@@ -1,14 +1,22 @@
 import { expect, it } from 'vitest';
+import { finalists, placeOf } from '../../src/shared/league.ts';
 import { applyBall, currentInnings, newMatch } from '../../src/shared/scoring.ts';
+import type { GameResult } from '../../src/shared/types.ts';
 import { createBall } from '../../src/server/simulator-engine.ts';
-import { play } from '../helpers.ts';
+import { bowlNext, play } from '../helpers.ts';
 
-it('plays 40 full games without breaking a law of the game', () => {
+it('plays 40 full games, three finals among them, without breaking a law of the game', () => {
   let state = newMatch('demo', 1, 20);
   const totals: number[] = [];
+  const results: GameResult[] = [];
+  const finals: number[] = [];
   let seq = 0;
   while (state.cycle <= 40) {
-    const { ball, state: after } = createBall(state, 'laws', 0);
+    const { ball, state: after } = bowlNext(state, 'laws', 0, results);
+    if (after.cycle !== state.cycle && placeOf(after.cycle).stage === 'final') {
+      finals.push(after.cycle);
+      expect(after.teams).toEqual(finalists(results, placeOf(after.cycle).season));
+    }
     expect(ball.seq).toBe(++seq);
     const inn = currentInnings(after);
     // The total can be rebuilt three independent ways.
@@ -27,6 +35,7 @@ it('plays 40 full games without breaking a law of the game', () => {
     }
     state = after;
   }
+  expect(finals).toEqual([13, 26, 39]);
   const average = totals.reduce((a, b) => a + b, 0) / totals.length;
   expect(average).toBeGreaterThan(120);
   expect(average).toBeLessThan(210);

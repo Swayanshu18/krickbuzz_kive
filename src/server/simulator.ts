@@ -3,6 +3,7 @@
  * If two ever try at once (a Redis outage, an overlapping deploy) the balls primary key lets
  * one insert through; the loser reloads from the database, so fans still see a single sequence.
  */
+import { fixtureFor } from '../shared/teams.ts';
 import type { Ball, MatchState } from '../shared/types.ts';
 import type { Bus } from './bus.ts';
 import { isUniqueViolation, type Db } from './db.ts';
@@ -24,6 +25,8 @@ export class Simulator {
     db: Db; bus: Bus; match: MatchRuntime; log: Log; intervalMs: number; seed: string;
     onBowled: (b: BowledBall) => void;
     onLead: () => Promise<void>;
+    /** The two sides of the final that follows this finished league stage. */
+    finalists: (lastLeagueGame: MatchState) => Promise<[string, string]>;
   }) {
     this.lockTtl = Math.max(6000, deps.intervalMs * 3);
   }
@@ -79,7 +82,9 @@ export class Simulator {
   private async bowl(forced?: ForcedOutcome): Promise<Ball | null> {
     const { db, bus, match, seed, log } = this.deps;
     const before = match.state;
-    const { ball, state: after } = createBall(before, seed, Date.now(), forced);
+    // The next ball opens a final: its sides are the top two of the table as it stands now.
+    const opensFinal = before.result !== null && fixtureFor(before.cycle + 1) === null;
+    const { ball, state: after } = createBall(before, seed, Date.now(), forced, opensFinal ? await this.deps.finalists(before) : undefined);
     try {
       await insertBall(db, ball); // Stored first: any ball a fan sees can also be replayed.
     } catch (err) {

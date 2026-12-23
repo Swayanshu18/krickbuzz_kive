@@ -1,10 +1,12 @@
-/** The demo never ends. One-over games at full speed show what happens across many of them. */
+/** The demo never ends. One-over games at full speed show what happens across a whole season and into the next. */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { createApp, type App } from '../../src/server/app.ts';
 import { loadConfig } from '../../src/server/config.ts';
-import { fixtureInfo } from '../../src/shared/league.ts';
-import type { Ball, League } from '../../src/shared/types.ts';
+import { finalists, fixtureInfo, pointsTable, resultOf, titleWinner } from '../../src/shared/league.ts';
+import { applyBall, newMatch } from '../../src/shared/scoring.ts';
+import { team } from '../../src/shared/teams.ts';
+import type { Ball, GameResult, League } from '../../src/shared/types.ts';
 
 let app: App;
 let port: number;
@@ -13,16 +15,17 @@ beforeAll(async () => {
   app = await createApp(loadConfig({ LOG_LEVEL: 'silent', PORT: '0', HOST: '127.0.0.1', EMBEDDED_DATA_DIR: 'memory://', BALL_INTERVAL_MS: '50', OVERS_PER_INNINGS: '1', KEEP_CYCLES: '2', WEB_DIR: 'none', SIMULATOR_SEED: 'loop' }));
   port = await app.listen();
   new WebSocket(`ws://127.0.0.1:${port}/ws?matchId=demo&since=0`).on('message', (d) => events.push(JSON.parse(String(d))));
-  while (app.match.state.cycle < 7) await new Promise((r) => setTimeout(r, 50));
+  // Twelve league games and the final, until the first ball of the next season.
+  while (app.match.state.cycle < 14) await new Promise((r) => setTimeout(r, 50));
 });
 afterAll(() => app.close());
 
 it('keeps one rising sequence across games, sends a summary for each innings, and drops old games', async () => {
   const balls = events.filter((e) => e.type === 'ball') as Ball[];
   expect(balls.map((b) => b.seq)).toEqual(balls.map((_, i) => i + 1));
-  expect(new Set(balls.map((b) => b.cycle)).size).toBeGreaterThanOrEqual(7);
+  expect(new Set(balls.map((b) => b.cycle)).size).toBeGreaterThanOrEqual(14);
   const summaries = events.filter((e) => e.type === 'innings_summary');
-  expect(summaries.length).toBeGreaterThanOrEqual(11);
+  expect(summaries.length).toBeGreaterThanOrEqual(25);
   expect(summaries[0].summary.highlights).toHaveLength(3);
   const res = await fetch(`http://127.0.0.1:${port}/api/matches/demo/balls?since=0`);
   const { balls: kept } = (await res.json()) as { balls: Ball[] };
@@ -39,7 +42,9 @@ it('keeps the result of every finished game and builds the points table from the
   expect(league.results).toHaveLength(5);
   expect(league.results.map((r) => r.cycle)).toEqual(league.results.map((_, i) => league.results[0]!.cycle - i));
   for (const r of league.results) {
-    expect(r).toMatchObject({ season: fixtureInfo(r.cycle).season, matchNo: fixtureInfo(r.cycle).matchNo, venue: fixtureInfo(r.cycle).venue, teams: fixtureInfo(r.cycle).teams, quotaBalls: 6 });
+    const { season, matchNo, stage, teams } = fixtureInfo(r.cycle);
+    expect(r).toMatchObject({ season, matchNo, stage, venue: team(r.teams[0]).city, quotaBalls: 6 });
+    if (teams) expect(r.teams).toEqual(teams);
     expect(r.innings.map((i) => i.team)).toEqual(r.teams);
     expect(r.result).toMatch(/won by|tied/);
     expect(r.playerOfMatch?.name).toBeTruthy();
@@ -50,6 +55,26 @@ it('keeps the result of every finished game and builds the points table from the
   expect([league.current.matchNo - 1, league.current.matchNo]).toContain(played / 2);
   expect(league.table.reduce((sum, row) => sum + row.points, 0)).toBe(played);
   expect(league.table.map((r) => r.points)).toEqual([...league.table.map((r) => r.points)].sort((a, b) => b - a));
+});
+
+it('ends the league stage with a final between the top two, and names its winners champions', async () => {
+  // The season is rebuilt from the balls a fan was sent, the way a browser would do it.
+  const results: GameResult[] = [];
+  let state = newMatch('demo', 1, 1);
+  for (const ball of events.filter((e) => e.type === 'ball') as Ball[]) {
+    state = applyBall(state, ball);
+    if (state.result && results.at(-1)?.cycle !== state.cycle) results.push(resultOf(state, ball.ts));
+  }
+  const final = results.find((r) => r.cycle === 13)!;
+  expect(final).toMatchObject({ season: 1, matchNo: 13, stage: 'final' });
+  expect(final.teams).toEqual(finalists(results, 1));
+  expect(pointsTable(results, 1).reduce((sum, row) => sum + row.played, 0)).toBe(24);
+
+  // The result of the final is stored a moment after its last ball.
+  let league = (await get('/games')).body as League;
+  for (let i = 0; i < 40 && !league.lastSeason; i++) { await new Promise((r) => setTimeout(r, 50)); league = (await get('/games')).body; }
+  expect(league.lastSeason).toEqual({ season: 1, winner: titleWinner(final) });
+  expect(league.current.season).toBe(2);
 });
 
 it('opens the scorecard of a recent game, and says so when a game is too old', async () => {

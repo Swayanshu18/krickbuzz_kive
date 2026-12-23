@@ -168,22 +168,29 @@ export interface InningsSummary {
   highlights: string[];
   source: 'ai' | 'rules';
 }
-/** Where a game sits in the league. */
+export type Stage = 'league' | 'final';
+/** Where a game sits in its season. */
 export interface FixtureInfo {
   cycle: number;
   season: number;
-  /** 1 to `of` within the season. */
+  /** 1 to `of` in the league stage; the final is the game after those. */
   matchNo: number;
+  /** How many games the league stage has. */
   of: number;
-  /** The side batting first, then the side chasing. */
-  teams: [string, string];
-  venue: string;
+  stage: Stage;
+  /** The side batting first, then the side chasing. null for a final that has not started: its sides are the top two of the table. */
+  teams: [string, string] | null;
+  /** The ground of the side batting first. null while the sides are not known. */
+  venue: string | null;
 }
+/** A game that has started, so its sides are known. */
+export type PlayedFixture = FixtureInfo & { teams: [string, string]; venue: string };
 /** A finished game, kept after its balls are dropped. */
 export interface GameResult {
   cycle: number;
   season: number;
   matchNo: number;
+  stage: Stage;
   venue: string;
   teams: [string, string];
   /** Legal balls each side could face; a side bowled out is charged all of them for net run rate. */
@@ -206,11 +213,13 @@ export interface TableRow {
 }
 /** GET /api/matches/:id/games */
 export interface League {
-  current: FixtureInfo;
+  current: PlayedFixture;
   next: FixtureInfo;
   /** Newest first. `scorecard` says whether the full scorecard can still be opened. */
   results: (GameResult & { scorecard: boolean })[];
+  /** The league stage of the current season. The final does not count in it. */
   table: TableRow[];
+  /** The champions of the season before this one: the winners of its final. */
   lastSeason: { season: number; winner: string } | null;
 }
 export type Role = 'fan' | 'admin';

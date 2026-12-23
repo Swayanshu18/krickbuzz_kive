@@ -5,7 +5,7 @@ import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import Fastify, { LogController, type FastifyInstance, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { fixtureInfo, pointsTable, resultOf, seasonStart, seasonWinner, SEASON_GAMES } from '../shared/league.ts';
+import { champion, finalists, fixtureInfo, fixtureOf, placeOf, pointsTable, resultOf, seasonStart, SEASON_GAMES } from '../shared/league.ts';
 import { bucketFor, currentInnings, finishedOver, nextOpenOver, scoreOf } from '../shared/scoring.ts';
 import { team } from '../shared/teams.ts';
 import { BUCKETS, type GameResult, type InningsSummary, type League, type MatchState } from '../shared/types.ts';
@@ -98,15 +98,27 @@ export async function createApp(config: Config, options: { fetcher?: typeof fetc
   };
   // Games that finished before results were kept, or while this instance was down.
   for (const game of match.finishedGames()) await recordResult(game.state, game.endedAt);
+  /**
+   * Kept results from `fromCycle` on, newest first. The season and match number are worked out from the game number
+   * rather than read from the row, and a row with no stage is a league game: rows written before seasons had a final
+   * numbered the season differently.
+   */
+  const keptResults = async (matchId: string, fromCycle: number): Promise<GameResult[]> =>
+    (await db.query<{ data: GameResult }>('SELECT data FROM match_results WHERE match_id = $1 AND cycle >= $2 ORDER BY cycle DESC', [matchId, fromCycle]))
+      .map(({ data }) => ({ ...data, season: placeOf(data.cycle).season, matchNo: placeOf(data.cycle).matchNo, stage: data.stage ?? 'league' }));
+  /** The sides of the final: the top two once the last league game is in the table. */
+  const pickFinalists = async (lastLeagueGame: MatchState): Promise<[string, string]> => {
+    await recordResult(lastLeagueGame, match.lastBallAt);
+    return finalists(await keptResults(DEMO, seasonStart(lastLeagueGame.cycle)), placeOf(lastLeagueGame.cycle).season);
+  };
   /** Shared by everyone who asks within two seconds: at the end of a game every fan asks at once. */
   const league = (m: MatchRuntime): Promise<League> => {
     const cycle = m.state.cycle;
     if (leagueCache && leagueCache.cycle === cycle && Date.now() - leagueCache.at < 2000) return leagueCache.value;
-    const current = fixtureInfo(cycle);
-    const value = db.query<{ data: GameResult }>('SELECT data FROM match_results WHERE match_id = $1 AND cycle >= $2 ORDER BY cycle DESC', [m.matchId, seasonStart(cycle) - SEASON_GAMES])
-      .then((rows): League => {
-        const all = rows.map((r) => r.data);
-        const winner = seasonWinner(all, current.season - 1);
+    const current = fixtureOf(m.state);
+    const value = keptResults(m.matchId, seasonStart(cycle) - SEASON_GAMES)
+      .then((all): League => {
+        const winner = champion(all, current.season - 1);
         return {
           current, next: fixtureInfo(cycle + 1),
           results: all.slice(0, RECENT_RESULTS).map((r) => ({ ...r, scorecard: m.gameState(r.cycle) !== null })),
@@ -156,6 +168,7 @@ export async function createApp(config: Config, options: { fetcher?: typeof fetc
     db, bus, match, log, intervalMs: config.ballIntervalMs, seed: config.simulatorSeed,
     onBowled: (b) => void afterBall(b).catch((err) => log.error({ err, seq: b.ball.seq }, 'work after the ball failed')),
     onLead: async () => { await predictions.recover(match.state); await publishBoard(); },
+    finalists: pickFinalists,
   });
   const bankTimer = setInterval(() => { if (simulator.leading) void commentator.refillBank().catch((err) => log.warn({ err }, 'bank refill failed')); }, 20_000);
   bankTimer.unref();
@@ -204,7 +217,7 @@ export async function createApp(config: Config, options: { fetcher?: typeof fetc
   };
   const overview = (m: MatchRuntime) => ({
     id: m.matchId, title: m.title, status: 'live' as const, game: m.state.cycle,
-    season: fixtureInfo(m.state.cycle).season, matchNo: fixtureInfo(m.state.cycle).matchNo, venue: fixtureInfo(m.state.cycle).venue,
+    season: placeOf(m.state.cycle).season, matchNo: placeOf(m.state.cycle).matchNo, stage: placeOf(m.state.cycle).stage, venue: fixtureOf(m.state).venue,
     teams: m.state.teams.map((code) => ({ code, name: team(code).name })),
     score: scoreOf(m.state), result: m.state.result, latestSeq: m.latestSeq, viewers: hub.viewers(m.matchId),
   });
@@ -254,8 +267,8 @@ export async function createApp(config: Config, options: { fetcher?: typeof fetc
     if (!/^\d{1,9}$/.test(req.params.cycle)) throw new HttpError(400, 'invalid', 'The game number must be a whole number.');
     const state = m.gameState(Number(req.params.cycle));
     if (!state) throw new HttpError(404, 'no_game', 'The scorecard of that game is not kept any more.');
-    const rows = await db.query<{ data: GameResult }>('SELECT data FROM match_results WHERE match_id = $1 AND cycle = $2', [m.matchId, state.cycle]);
-    return { game: rows[0]?.data ?? null, state };
+    const game = (await keptResults(m.matchId, state.cycle)).find((r) => r.cycle === state.cycle) ?? null;
+    return { game, state };
   });
   fastify.post<WithMatch>('/api/matches/:id/simulate', async (req, reply) => {
     await auth.requireAdmin(req.headers.authorization);

@@ -160,10 +160,10 @@ tbody th, tfoot th { font-weight: 500; } th small { display: block; color: var(-
 .result:not(:has(.link)) { padding-bottom: .85rem; }
 .result > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1rem; margin-bottom: .2rem; } .result > header p { color: var(--muted); font-size: .875rem; } .result h2, .result h3 { font-size: 1rem; }
 .result li { font-weight: 400; } .result li.is-winner > span, .result li.is-winner b { font-weight: 700; }
-.result-line { font-weight: 700; margin-top: .25rem; } .result-star { color: var(--muted); font-size: .9375rem; } .result-star b, .past-head p b { color: var(--ink); font-weight: 600; }
+.result-line { font-weight: 700; margin-top: .25rem; } .result-star { color: var(--muted); font-size: .9375rem; } .result-title { font-size: .9375rem; } .result-title b { font-weight: 700; } .result-star b, .past-head p b { color: var(--ink); font-weight: 600; }
 .result .link { justify-self: start; padding: 0; }
 .last-result { margin-bottom: 1rem; } .last-result .result { border-left: 4px solid var(--gold); }
-.standings tbody th { font-weight: 600; } .standings td, .standings thead th { padding-left: .45rem; padding-right: .45rem; }
+.standings tbody th { font-weight: 600; } .standings tr.is-cut > * { border-bottom: 2px solid var(--muted); } .standings td, .standings thead th { padding-left: .45rem; padding-right: .45rem; }
 .past-head { display: grid; gap: .2rem; } .past-head p { color: var(--muted); } .past-head .result-line { color: var(--ink); margin: 0; } .past-head h2:focus { outline: 0; }
 .back { justify-self: start; padding: 0; margin-bottom: -.5rem; } .back::before { content: '←'; margin-right: .4rem; display: inline-block; text-decoration: none; }
 .previous .link { min-height: 0; font-weight: 600; color: var(--ink); }

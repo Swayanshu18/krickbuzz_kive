@@ -3,7 +3,7 @@
  * The server uses it to build state from stored balls and the browser uses the
  * same code to keep the scorecard live, so the two cannot disagree.
  */
-import { fixtureFor, team } from './teams.ts';
+import { fixtureFor, team, teamOfPlayer } from './teams.ts';
 import type { Ball, Bucket, InningsState, MatchState, OverLine, Score } from './types.ts';
 import { BUCKETS } from './types.ts';
 
@@ -35,8 +35,10 @@ function newInnings(number: number, battingTeam: string, bowlingTeam: string, ta
   };
 }
 
-export function newMatch(matchId: string, cycle: number, oversPerInnings: number, seq = 0, previousResult: string | null = null): MatchState {
-  const teams = fixtureFor(cycle);
+/** A new game. Its sides come from the league fixtures unless they are given, as they must be for a final. */
+export function newMatch(matchId: string, cycle: number, oversPerInnings: number, seq = 0, previousResult: string | null = null, sides?: [string, string]): MatchState {
+  const teams = sides ?? fixtureFor(cycle);
+  if (!teams) throw new Error(`Game ${cycle} is a final, so its sides must be given.`);
   return {
     matchId, cycle, oversPerInnings, teams, seq,
     innings: [newInnings(1, teams[0], teams[1], null)],
@@ -46,9 +48,20 @@ export function newMatch(matchId: string, cycle: number, oversPerInnings: number
 
 export const currentInnings = (s: MatchState): InningsState => s.innings[s.innings.length - 1]!;
 
-/** The state the next ball is bowled in: opens the second innings, or the next game. */
-export function readyForNextBall(s: MatchState): MatchState {
-  if (s.result) return newMatch(s.matchId, s.cycle + 1, s.oversPerInnings, s.seq, s.result);
+/**
+ * The sides of the game a ball belongs to, batting first then chasing, read from its batter and bowler.
+ * So a game can be rebuilt from its balls alone, whoever played it: a final needs no points table to be replayed.
+ */
+export function sidesOf(b: Pick<Ball, 'innings' | 'batter' | 'bowler'>): [string, string] | undefined {
+  const batting = teamOfPlayer(b.batter);
+  const bowling = teamOfPlayer(b.bowler);
+  if (!batting || !bowling || batting === bowling) return undefined;
+  return b.innings === 1 ? [batting, bowling] : [bowling, batting];
+}
+
+/** The state the next ball is bowled in: opens the second innings, or the next game (`nextSides` when that game is a final). */
+export function readyForNextBall(s: MatchState, nextSides?: [string, string]): MatchState {
+  if (s.result) return newMatch(s.matchId, s.cycle + 1, s.oversPerInnings, s.seq, s.result, nextSides);
   const inn = currentInnings(s);
   if (!inn.closed) return s;
   return { ...s, innings: [...s.innings, newInnings(2, inn.bowlingTeam, inn.battingTeam, inn.runs + 1)] };
@@ -93,11 +106,7 @@ function dismissalText(b: Ball): string {
 /** Apply one ball and return a new state. Moves to the next innings or game when the ball belongs to it. */
 export function applyBall(prev: MatchState, b: Ball): MatchState {
   let s = prev;
-  if (b.cycle !== s.cycle) {
-    s = b.cycle === s.cycle + 1 && s.result
-      ? readyForNextBall(s)
-      : newMatch(s.matchId, b.cycle, s.oversPerInnings, s.seq, s.result ?? s.previousResult);
-  }
+  if (b.cycle !== s.cycle) s = newMatch(s.matchId, b.cycle, s.oversPerInnings, s.seq, s.result ?? s.previousResult, sidesOf(b));
   if (b.innings !== currentInnings(s).number) s = readyForNextBall(s);
   s = structuredClone(s);
   score(s, b);

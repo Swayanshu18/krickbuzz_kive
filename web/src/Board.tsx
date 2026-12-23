@@ -1,4 +1,4 @@
-import { fixtureInfo } from '../../src/shared/league.ts';
+import { fixtureOf } from '../../src/shared/league.ts';
 import { currentInnings, scoreOf } from '../../src/shared/scoring.ts';
 import { team } from '../../src/shared/teams.ts';
 import type { MatchState } from '../../src/shared/types.ts';
@@ -22,7 +22,8 @@ export function Board({ state, compact }: { state: MatchState; compact: boolean 
   const inn = currentInnings(state);
   const s = scoreOf(state);
   const batting = team(inn.battingTeam);
-  const fixture = fixtureInfo(state.cycle);
+  const fixture = fixtureOf(state);
+  const final = fixture.stage === 'final';
   const first = state.innings.length > 1 ? state.innings[0]! : null;
   const over = inn.overs.at(-1);
   const bowler = inn.bowlers.find((b) => b.name === over?.bowler);
@@ -33,10 +34,10 @@ export function Board({ state, compact }: { state: MatchState; compact: boolean 
 
   return (
     <section className={`board${compact ? ' board-compact' : ''}`} aria-label="Scoreboard">
-      <p className="sr-only">Season {fixture.season}, match {fixture.matchNo} of {fixture.of}, in {fixture.venue}. {batting.name} {s.runs} for {s.wickets} in {s.overs} overs. Run rate {s.runRate.toFixed(2)}. {situation}.</p>
+      <p className="sr-only">Season {fixture.season}, {final ? 'the final' : `match ${fixture.matchNo} of ${fixture.of}`}, in {fixture.venue}. {batting.name} {s.runs} for {s.wickets} in {s.overs} overs. Run rate {s.runRate.toFixed(2)}. {situation}.</p>
       <div className="board-main">
         <div className="board-team">
-          <p className="board-fixture" aria-hidden="true">Season {fixture.season} · Match {fixture.matchNo} of {fixture.of} · {fixture.venue}</p>
+          <p className="board-fixture" aria-hidden="true">Season {fixture.season} · {final ? 'Final' : `Match ${fixture.matchNo} of ${fixture.of}`} · {fixture.venue}</p>
           <h1>{batting.name}</h1>
           <p>{first ? `${team(first.battingTeam).name} made ${first.runs}/${first.wickets}` : `v ${team(inn.bowlingTeam).name}`}</p>
         </div>

@@ -1,25 +1,24 @@
 /**
- * The league around the endless demo: seasons, results, the points table and the player of the match.
+ * The league around the endless demo: seasons, results, the points table, the final and the player of the match.
  * All of it is worked out from match states, with no clock and no database, so the server and the browser agree.
  */
 import { formatOvers, rate, strikeRate } from './scoring.ts';
-import { fixtureFor, team, TEAMS } from './teams.ts';
-import type { BatterLine, BowlerLine, FixtureInfo, GameResult, MatchState, TableRow } from './types.ts';
+import { fixtureFor, LEAGUE_GAMES, placeOf, team, TEAMS } from './teams.ts';
+import type { BatterLine, BowlerLine, FixtureInfo, GameResult, MatchState, PlayedFixture, TableRow } from './types.ts';
 
-/** Every pair of teams meets twice in a season, once at each ground. */
-export const SEASON_GAMES = 12;
+export { LEAGUE_GAMES, placeOf, SEASON_GAMES } from './teams.ts';
 
-/** Where a game sits in the league. The side batting first is at home. */
+/** A game by its number alone. The side batting first is at home. A final that has not started has no sides yet. */
 export function fixtureInfo(cycle: number): FixtureInfo {
   const teams = fixtureFor(cycle);
-  return {
-    cycle, teams, venue: team(teams[0]).city, of: SEASON_GAMES,
-    season: Math.floor((cycle - 1) / SEASON_GAMES) + 1,
-    matchNo: ((cycle - 1) % SEASON_GAMES) + 1,
-  };
+  return { cycle, ...placeOf(cycle), of: LEAGUE_GAMES, teams, venue: teams ? team(teams[0]).city : null };
+}
+/** A game that has started: its sides are the ones on the scorecard, which is how a final gets them. */
+export function fixtureOf(state: Pick<MatchState, 'cycle' | 'teams'>): PlayedFixture {
+  return { cycle: state.cycle, ...placeOf(state.cycle), of: LEAGUE_GAMES, teams: state.teams, venue: team(state.teams[0]).city };
 }
 /** The first game of the season that `cycle` belongs to. */
-export const seasonStart = (cycle: number) => cycle - fixtureInfo(cycle).matchNo + 1;
+export const seasonStart = (cycle: number) => cycle - placeOf(cycle).matchNo + 1;
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 
@@ -61,22 +60,22 @@ export function playerOfMatch(state: MatchState): GameResult['playerOfMatch'] {
 /** The record of a finished game: small enough to keep long after its balls are gone. */
 export function resultOf(state: MatchState, endedAt: number): GameResult {
   if (!state.result) throw new Error('This game has not finished.');
-  const { season, matchNo, venue } = fixtureInfo(state.cycle);
+  const { season, matchNo, stage, venue } = fixtureOf(state);
   return {
-    cycle: state.cycle, season, matchNo, venue, teams: state.teams, quotaBalls: state.oversPerInnings * 6,
+    cycle: state.cycle, season, matchNo, stage, venue, teams: state.teams, quotaBalls: state.oversPerInnings * 6,
     innings: state.innings.map((i) => ({ team: i.battingTeam, runs: i.runs, wickets: i.wickets, legalBalls: i.legalBalls })),
     result: state.result, winner: state.winner, playerOfMatch: playerOfMatch(state), endedAt,
   };
 }
 
 /**
- * The points table for one season: 2 points for a win, 1 each for a tie.
+ * The points table for the league stage of one season: 2 points for a win, 1 each for a tie. The final does not count.
  * Net run rate is runs per over scored minus runs per over conceded; a side bowled out is charged its full overs.
  */
 export function pointsTable(results: GameResult[], season: number): TableRow[] {
   const rows = new Map(Object.keys(TEAMS).map((code) => [code, { code, played: 0, won: 0, lost: 0, tied: 0, points: 0, runsFor: 0, ballsFor: 0, runsAgainst: 0, ballsAgainst: 0 }]));
   for (const game of results) {
-    if (game.season !== season) continue;
+    if (game.season !== season || game.stage === 'final') continue;
     for (const code of game.teams) {
       const row = rows.get(code)!;
       row.played++;
@@ -98,8 +97,20 @@ export function pointsTable(results: GameResult[], season: number): TableRow[] {
     .sort((a, b) => b.points - a.points || b.nrr - a.nrr || b.won - a.won || team(a.code).name.localeCompare(team(b.code).name));
 }
 
-/** The side that topped a season, once all of its games are in. */
-export function seasonWinner(results: GameResult[], season: number): string | null {
-  if (results.filter((r) => r.season === season).length < SEASON_GAMES) return null;
-  return pointsTable(results, season)[0]?.code ?? null;
+/** The two sides that play the final: first and second in the table. The side that finished first bats first, at home. */
+export function finalists(results: GameResult[], season: number): [string, string] {
+  const [first, second] = pointsTable(results, season);
+  return [first!.code, second!.code];
+}
+
+/**
+ * Who takes the title from a final. A tied final goes to the side that finished higher in the league,
+ * which is the side listed first.
+ */
+export const titleWinner = (final: Pick<GameResult, 'winner' | 'teams'>): string => final.winner ?? final.teams[0];
+
+/** The champions of a season, once its final has been played. */
+export function champion(results: GameResult[], season: number): string | null {
+  const final = results.find((r) => r.season === season && r.stage === 'final');
+  return final ? titleWinner(final) : null;
 }

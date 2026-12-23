@@ -61,8 +61,9 @@ function outcomeWeights(s: MatchState, inn: InningsState, batter: Player, bowler
   };
 }
 
-export function createBall(state: MatchState, seed: string, now: number, forced?: ForcedOutcome): { ball: Ball; state: MatchState } {
-  const s = readyForNextBall(state);
+/** Bowl the next ball. `nextSides` is needed only when that ball opens a final, whose sides are not in the fixtures. */
+export function createBall(state: MatchState, seed: string, now: number, forced?: ForcedOutcome, nextSides?: [string, string]): { ball: Ball; state: MatchState } {
+  const s = readyForNextBall(state, nextSides);
   const inn = currentInnings(s);
   const seq = s.seq + 1;
   const rng = createRng(`${seed}:${s.cycle}:${seq}`);

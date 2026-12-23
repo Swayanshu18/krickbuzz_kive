@@ -44,12 +44,31 @@ const FIXTURES: [string, string][] = [
   ['MON', 'JAC'], ['KOC', 'RAN'], ['JAC', 'KOC'], ['RAN', 'MON'], ['KOC', 'MON'], ['JAC', 'RAN'],
 ];
 
-/** The fixture for a game. The first side listed bats first; it alternates between rounds. */
-export function fixtureFor(cycle: number): [string, string] {
-  const f = FIXTURES[(cycle - 1) % FIXTURES.length]!;
-  const round = Math.floor((cycle - 1) / FIXTURES.length);
-  return round % 2 === 0 ? [f[0], f[1]] : [f[1], f[0]];
+/** In the league stage every pair of teams meets twice, once at each ground. */
+export const LEAGUE_GAMES = FIXTURES.length * 2;
+/** A season is the league stage and then a final between the top two of the table. */
+export const SEASON_GAMES = LEAGUE_GAMES + 1;
+
+/** Where a game sits in its season. `matchNo` runs from 1; the game after the league stage is the final. */
+export function placeOf(cycle: number): { season: number; matchNo: number; stage: 'league' | 'final' } {
+  const matchNo = ((cycle - 1) % SEASON_GAMES) + 1;
+  return { season: Math.floor((cycle - 1) / SEASON_GAMES) + 1, matchNo, stage: matchNo > LEAGUE_GAMES ? 'final' : 'league' };
 }
+
+/**
+ * The sides of a league game. The first side listed bats first; the two swap in the second half of the league.
+ * A final has no fixed sides, so it gives null: they are the top two of the table when the league stage ends.
+ */
+export function fixtureFor(cycle: number): [string, string] | null {
+  const { matchNo, stage } = placeOf(cycle);
+  if (stage === 'final') return null;
+  const f = FIXTURES[(matchNo - 1) % FIXTURES.length]!;
+  return matchNo <= FIXTURES.length ? [f[0], f[1]] : [f[1], f[0]];
+}
+
+const SIDE_OF = new Map(Object.values(TEAMS).flatMap((t) => t.players.map((player) => [player.name, t.code] as const)));
+/** The side a player belongs to. Names are unique across the sides. */
+export const teamOfPlayer = (name: string): string | null => SIDE_OF.get(name) ?? null;
 
 export function team(code: string): Team {
   const t = TEAMS[code];

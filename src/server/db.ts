@@ -23,9 +23,11 @@ async function openPostgres(config: Config, log: Log): Promise<Db> {
   const { default: pg } = await import('pg');
   const pool = new pg.Pool({
     connectionString: config.databaseUrl!, max: config.databasePoolSize,
-    connectionTimeoutMillis: 8000, idleTimeoutMillis: 30_000, statement_timeout: 10_000,
+    connectionTimeoutMillis: 8000, idleTimeoutMillis: 30_000,
   });
   pool.on('error', (err) => log.warn({ err }, 'idle postgres connection failed'));
+  // Set on each new connection rather than as a startup parameter: hosted connection poolers refuse startup parameters they do not know.
+  pool.on('connect', (client) => { client.query('SET statement_timeout = 10000').catch((err) => log.warn({ err }, 'could not set the statement timeout')); });
   return {
     kind: 'postgres',
     query: async (sql, params) => (await pool.query(sql, params as any[])).rows,

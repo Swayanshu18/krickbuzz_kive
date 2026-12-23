@@ -32,7 +32,7 @@ To use a real database, AI or an admin account, copy `.env.example` to `.env` an
 | G1 Two instances | `src/server/bus.ts` (Redis), `docker-compose.yml` |
 | G2 Innings summary | `src/server/ai/summary.ts` |
 | Bonus | Wicket alerts by Web Push, offline scorecard (PWA), voice questions |
-| Extra: a league | `src/shared/league.ts`. The demo is a 12-match season between four teams: recent results with player of the match, the scorecards of the last few matches, and a points table |
+| Extra: a league | `src/shared/league.ts`. The demo is a season between four teams: 12 league matches, then a final between the top two of the table. It shows recent results with player of the match, the scorecards of the last few matches, the points table and the champions |
 
 How it works, and why, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -49,7 +49,7 @@ Send `Authorization: Bearer <token>` where a login is needed. Errors look like `
 | `GET /api/matches` | | `{ matches: [...] }` |
 | `GET /api/matches/:id` | | Full scorecard state |
 | `GET /api/matches/:id/balls?since=<seq>` | | `{ balls: [...] }`, every stored ball after `seq` |
-| `GET /api/matches/:id/games` | | The league: `{ current, next, results, table, lastSeason }`. `results` are the last 5 finished games, newest first |
+| `GET /api/matches/:id/games` | | The league: `{ current, next, results, table, lastSeason }`. `results` are the last 5 finished games, newest first. A game's `stage` is `league` or `final`; `next.teams` is null while the sides of a final are not decided; `lastSeason.winner` is the side that won the last final |
 | `GET /api/matches/:id/games/:game` | | `{ game, state }`, the full scorecard of a finished game. 404 once its balls are dropped |
 | `GET /api/matches/:id/leaderboard` | | `{ leaderboard: [...] }` |
 | `POST /api/matches/:id/predictions` | Fan | `{ innings, over, bucket }`. 409 if the over has started or you already predicted it |
@@ -73,7 +73,7 @@ Send `Authorization: Bearer <token>` where a login is needed. Errors look like `
 
 ## Deploy it free
 
-1. Create a Postgres database on Supabase or Neon and copy its **pooled** connection string. Pick a region near Singapore.
+1. Create a Postgres database on Supabase in the Singapore region. Under **Connect**, copy the **Session pooler** connection string (port 5432) and put your database password in it. The direct string is IPv6 only on the free plan and does not work from Render. Neon also works, with its direct string, but its free plan covers about 400 hours of an always-live match a month, which is about 16 days.
 2. Push this repository to GitHub. On Render choose **New > Blueprint** and select it; `render.yaml` sets up the service.
 3. Fill in `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and at least one AI key. With both `GROQ_API_KEY` and `GEMINI_API_KEY`, Gemini writes the commentary and Groq handles questions, chat and summaries. Each takes over when the other runs out.
 4. Render's free service sleeps after 15 minutes without traffic and takes about a minute to wake. Point a free uptime monitor at `/api/health` every 5 minutes.

@@ -3,7 +3,7 @@
  * from stored balls, and writes its own sentence. No model writes any part of an answer.
  */
 import { currentInnings, formatOvers, rate, scoreOf, strikeRate } from '../../shared/scoring.ts';
-import { team } from '../../shared/teams.ts';
+import { LEAGUE_GAMES, placeOf, team } from '../../shared/teams.ts';
 import type { Ball, BatterLine, BowlerLine, InningsState, MatchState } from '../../shared/types.ts';
 
 export const QUERIES = {
@@ -12,7 +12,7 @@ export const QUERIES = {
   run_rate: 'The scoring rate in runs per over.',
   result: 'Who won, or who is ahead right now, in this match.',
   previous_result: 'The result of the game played just before this one.',
-  teams: 'Which two teams are playing.',
+  teams: 'Which two teams are playing, and which match of the season it is: a league match or the final.',
   top_scorer: 'The batter with the most runs. Can be limited to a team or innings.',
   top_bowler: 'The bowler with the most wickets, or the best figures.',
   best_strike_rate: 'The batter with the best strike rate.',
@@ -71,8 +71,10 @@ export function answerQuery(q: Query, s: MatchState, last: Ball | null): string 
       return `Not decided yet. ${teamName(now.battingTeam)} need ${n(score.runsNeeded!, 'run')} from ${n(score.ballsLeft, 'ball')} with ${n(10 - now.wickets, 'wicket')} in hand.`;
     case 'previous_result':
       return s.previousResult ? `In the previous game, ${s.previousResult}.` : 'There is no earlier game in the stored data.';
-    case 'teams':
-      return `${teamName(s.teams[0])} are playing ${teamName(s.teams[1])}.`;
+    case 'teams': {
+      const { season, matchNo, stage } = placeOf(s.cycle);
+      return `${teamName(s.teams[0])} are playing ${teamName(s.teams[1])}. It is ${stage === 'final' ? 'the final' : `match ${matchNo} of ${LEAGUE_GAMES}`} of season ${season}.`;
+    }
     case 'top_scorer': {
       const best = Math.max(...batters.map((b) => b.runs));
       if (best <= 0) return 'Nobody has scored a run yet.';

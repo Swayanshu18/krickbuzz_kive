@@ -3,7 +3,7 @@
  * ready-to-send balls that serves replays from memory. Every ball enters through `ingest`,
  * whether it was bowled here or arrived over Redis, so order and completeness are checked in one place.
  */
-import { applyBall, newMatch } from '../shared/scoring.ts';
+import { applyBall, newMatch, sidesOf } from '../shared/scoring.ts';
 import type { Ball, CommentarySource, MatchState } from '../shared/types.ts';
 import type { Db, Row } from './db.ts';
 import type { Log } from './log.ts';
@@ -58,7 +58,7 @@ export class MatchRuntime {
     if (kept) return kept;
     const from = this.log.findIndex((e) => e.cycle === cycle);
     if (from < 0) return null;
-    let state = newMatch(this.matchId, cycle, this.state.oversPerInnings);
+    let state = newMatch(this.matchId, cycle, this.state.oversPerInnings, 0, null, sidesOf(this.log[from]!.ball));
     for (let i = from; i < this.log.length && this.log[i]!.cycle === cycle; i++) state = applyBall(state, this.log[i]!.ball);
     this.finished.set(cycle, state);
     return state;
